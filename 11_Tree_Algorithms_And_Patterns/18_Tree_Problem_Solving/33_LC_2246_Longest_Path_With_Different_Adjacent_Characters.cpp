@@ -1,10 +1,7 @@
-// Author: sarvan.dp.grandmaster
-// Created: 2026-08-24 15:13:55
-// Problem: Bit Strings
-// Contest: CSES - CSES Problem Set
-// URL: https://cses.fi/problemset/task/1617
-// Memory Limit: 512 MB
-// Time Limit: 1000 ms
+/*
+Author: Sarvan Yaduvanshi
+Created : 2026-11-24 09:16:55
+*/
 
 #ifndef __APPLE__
     #pragma GCC optimize("Ofast")
@@ -81,10 +78,7 @@ inline i64 modpow(i64 base, i64 exp, i64 mod = MOD) {
 }
 
 void solve() {
-    i64 n; cin >> n;
     
-    i64 ans = modpow(2, n);
-    cout << ans % MOD << nl;
 }
 
 
@@ -92,7 +86,14 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
     
-    solve();
+    cout << fixed << setprecision(10);
     
+    // Multi-test case support (commented out for this demo)
+    // int TC = 1;
+    // cin >> TC;
+    // while (TC--) solve();
+    
+    solve();
     return 0;
 }
+
