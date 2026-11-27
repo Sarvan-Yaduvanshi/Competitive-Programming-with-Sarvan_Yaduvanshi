@@ -3,97 +3,167 @@ Author: Sarvan Yaduvanshi
 Created : 2026-11-24 09:07:52
 */
 
-#ifndef __APPLE__
-    #pragma GCC optimize("Ofast")
-    #pragma GCC optimize("unroll-loops")
-#endif
+/*
+ * ============================================================================
+ *  3331. Find Subtree Sizes After Changes
+ * ============================================================================
+ *  Platform   : LeetCode
+ *  Problem No : 3331
+ *  Difficulty : Medium
+ *  Topics     : Array, Hash Table, String, Tree, Depth-First Search
+ *  Companies  : Amazon, Microsoft, Google, Meta, Apple, Bloomberg, Uber
+ * ----------------------------------------------------------------------------
+ *
+ *  Problem Statement:
+ *  You are given a tree rooted at node 0 that consists of n nodes numbered
+ *  from 0 to n - 1. The tree is represented by an array parent of size n,
+ *  where parent[i] is the parent of node i. Since node 0 is the root,
+ *  parent[0] == -1.
+ *
+ *  You are also given a string s of length n, where s[i] is the character
+ *  assigned to node i.
+ *
+ *  We make the following changes on the tree one time simultaneously for
+ *  all nodes x from 1 to n - 1:
+ *
+ *      - Find the closest node y to node x such that y is an ancestor of x,
+ *        and s[x] == s[y].
+ *      - If node y does not exist, do nothing.
+ *      - Otherwise, remove the edge between x and its current parent and
+ *        make node y the new parent of x by adding an edge between them.
+ *
+ *  Return an array answer of size n where answer[i] is the size of the
+ *  subtree rooted at node i in the final tree.
+ *
+ * ----------------------------------------------------------------------------
+ *  Example 1:
+ *
+ *      s = "abaabc"   (node : char)  0:a  1:b  2:a  3:a  4:b  5:c
+ *
+ *      Before:                         After:
+ *
+ *            0(a)                            0(a)
+ *           /    \                         /  |  \
+ *         1(b)   2(a)                   1(b) 2(a) 3(a)
+ *        / | \                          / \
+ *     3(a) 4(b) 5(c)                 4(b) 5(c)
+ *
+ *      Node 3 (a): ancestors 1(b), 0(a) -> closest match is 0.
+ *                  Parent changes from 1 to 0.
+ *      Node 4 (b): closest match is 1, same as its parent. No change.
+ *      Node 2 (a): closest match is 0, same as its parent. No change.
+ *
+ *  Input  : parent = [-1,0,0,1,1,1], s = "abaabc"
+ *  Output : [6,3,1,1,1,1]
+ *  Explanation: The parent of node 3 will change from node 1 to node 0.
+ *
+ * ----------------------------------------------------------------------------
+ *  Example 2:
+ *
+ *      s = "abbba"   0:a  1:b  2:b  3:b  4:a
+ *
+ *      Before:                         After:
+ *
+ *            0(a)                            0(a)
+ *           /    \                         /  |  \
+ *         1(b)   3(b)                   1(b) 3(b) 4(a)
+ *          |                             |
+ *         4(a)                          2(b)
+ *          |
+ *         2(b)
+ *
+ *      Node 4 (a): ancestors 1(b), 0(a) -> closest match is 0.
+ *      Node 2 (b): ancestors 4(a), 1(b) -> closest match is 1.
+ *      Both changes use the ORIGINAL tree (they happen at the same time).
+ *
+ *  Input  : parent = [-1,0,4,0,1], s = "abbba"
+ *  Output : [5,2,1,1,1]
+ *  Explanation:
+ *      The following changes will happen at the same time:
+ *      - The parent of node 4 will change from node 1 to node 0.
+ *      - The parent of node 2 will change from node 4 to node 1.
+ *
+ * ----------------------------------------------------------------------------
+ *  Constraints:
+ *      - n == parent.length == s.length
+ *      - 1 <= n <= 10^5
+ *      - 0 <= parent[i] <= n - 1 for all i >= 1.
+ *      - parent[0] == -1
+ *      - parent represents a valid tree.
+ *      - s consists only of lowercase English letters.
+ * ============================================================================
+ */
 
-#include <iostream>
-#include <vector>
-#include <string>
-#include <algorithm>
-#include <map>
-#include <set>
-#include <queue>
-#include <stack>
-#include <cmath>
-#include <iomanip>
-#include <numeric>
-#include <climits>
-#include <random>
-#include <chrono>
-#include <cassert>
+#include "../00_Tree_Utilities/01_BinaryTree.h"
+#include "../00_Tree_Utilities/02_Print_BinaryTree.h"
 
-using namespace std;
+/*
+ * Definition for a binary tree node.
+ * struct TreeNode {
+ *   int val;
+ *   TreeNode *left;
+ *   TreeNode *right;
+ *   TreeNode() : val(0), left(nullptr), right(nullptr) {}
+ *   TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+ *   TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
+ * };
+ */
 
-// --- Type Definitions ---
-using i64 = long long;
-using u64 = unsigned long long;
-using ld  = long double;
-template<class T> using vec = vector<T>;
-template<class T> using vvec = vector<vector<T>>;
-using pii = pair<int, int>;
-using pll = pair<i64, i64>;
+class Solution {
+public:
+	vector<int> findSubtreeSizes(const vector<int>& parent, const string& s){
+		int n = parent.size();
+		vector<vector<int>> adj(n);
+		for (int i = 0; i < n; i++)
+			adj[parent[i]].push_back(i);
 
-// --- Constants ---
-constexpr i64 INF64 = 4e18;
-constexpr int INF32 = 2e9;
-constexpr i64 MOD   = 1'000'000'007LL;
-constexpr i64 MOD9  = 998'244'353LL;
-constexpr ld PI     = 3.14159265358979323846;
+		vector<int> newParent(n, -1);
+		vector<int> last(26, -1);
 
-// --- Random Number Generator ---
-mt19937_64 rng(chrono::steady_clock::now().time_since_epoch().count());
+		auto dfs = [&](auto&& self, const int node) -> void {
+			const int char_idx = s[node] - 'a';
+			const int old = last[char_idx];
 
-// --- Macros ---
-#define all(x) (x).begin(), (x).end()
-#define rall(x) (x).rbegin(), (x).rend()
-#define sz(x) ((int)(x).size())
-#define pb push_back
-#define eb emplace_back
-#define fi first
-#define se second
+			if (old != -1)
+				newParent[node] = old;
+			else
+				newParent[node] = parent[node];
 
-// Input helper
-template<class T>
-void read(vec<T> &v) {
-    for (auto &x : v) cin >> x;
+			last[char_idx] = node;
+
+			for (const int child : adj[node])
+				self(self, child);
+
+			last[char_idx] = old;
+		};
+
+		dfs(dfs, 0);
+
+
+
+	}
+
+};
+
+static void solve(){
+	int n;
+	cout << "Enter number of nodes in the tree: ";
+	cin >> n;
+
+	vector<int> values(n);
+	cout << "Enter the values of the nodes (space-separated): ";
+	for (int& val : values)
+		cin >> val;
+
+	TreeNode* root = buildTree(values);
+	TreeVisualization::printTree(root);
 }
-#define nl '\n'
-#define YES cout << "YES" << nl
-#define NO cout << "NO" << nl
 
-inline i64 gcd(i64 a, i64 b) { return std::gcd(a, b); }
-inline i64 lcm(i64 a, i64 b) { return (a / std::gcd(a, b)) * b; }
 
-inline i64 modpow(i64 base, i64 exp, i64 mod = MOD) {
-    i64 res = 1;
-    base %= mod;
-    while (exp > 0) {
-        if (exp & 1) res = (res * base) % mod;
-        base = (base * base) % mod;
-        exp >>= 1;
-    }
-    return res;
+int main(){
+	ios::sync_with_stdio(false);
+	cin.tie(nullptr);
+
+	solve();
+	return 0;
 }
-
-void solve() {
-    
-}
-
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    
-    cout << fixed << setprecision(10);
-    
-    // Multi-test case support (commented out for this demo)
-    // int TC = 1;
-    // cin >> TC;
-    // while (TC--) solve();
-    
-    solve();
-    return 0;
-}
-

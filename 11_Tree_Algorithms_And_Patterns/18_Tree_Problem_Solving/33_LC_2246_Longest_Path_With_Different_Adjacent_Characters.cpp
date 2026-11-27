@@ -3,97 +3,83 @@ Author: Sarvan Yaduvanshi
 Created : 2026-11-24 09:16:55
 */
 
-#ifndef __APPLE__
-    #pragma GCC optimize("Ofast")
-    #pragma GCC optimize("unroll-loops")
-#endif
-
-#include <iostream>
-#include <vector>
-#include <string>
-#include <algorithm>
-#include <map>
-#include <set>
-#include <queue>
-#include <stack>
-#include <cmath>
-#include <iomanip>
-#include <numeric>
-#include <climits>
-#include <random>
-#include <chrono>
-#include <cassert>
-
-using namespace std;
-
-// --- Type Definitions ---
-using i64 = long long;
-using u64 = unsigned long long;
-using ld  = long double;
-template<class T> using vec = vector<T>;
-template<class T> using vvec = vector<vector<T>>;
-using pii = pair<int, int>;
-using pll = pair<i64, i64>;
-
-// --- Constants ---
-constexpr i64 INF64 = 4e18;
-constexpr int INF32 = 2e9;
-constexpr i64 MOD   = 1'000'000'007LL;
-constexpr i64 MOD9  = 998'244'353LL;
-constexpr ld PI     = 3.14159265358979323846;
-
-// --- Random Number Generator ---
-mt19937_64 rng(chrono::steady_clock::now().time_since_epoch().count());
-
-// --- Macros ---
-#define all(x) (x).begin(), (x).end()
-#define rall(x) (x).rbegin(), (x).rend()
-#define sz(x) ((int)(x).size())
-#define pb push_back
-#define eb emplace_back
-#define fi first
-#define se second
-
-// Input helper
-template<class T>
-void read(vec<T> &v) {
-    for (auto &x : v) cin >> x;
-}
-#define nl '\n'
-#define YES cout << "YES" << nl
-#define NO cout << "NO" << nl
-
-inline i64 gcd(i64 a, i64 b) { return std::gcd(a, b); }
-inline i64 lcm(i64 a, i64 b) { return (a / std::gcd(a, b)) * b; }
-
-inline i64 modpow(i64 base, i64 exp, i64 mod = MOD) {
-    i64 res = 1;
-    base %= mod;
-    while (exp > 0) {
-        if (exp & 1) res = (res * base) % mod;
-        base = (base * base) % mod;
-        exp >>= 1;
-    }
-    return res;
-}
-
-void solve() {
-    
-}
-
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    
-    cout << fixed << setprecision(10);
-    
-    // Multi-test case support (commented out for this demo)
-    // int TC = 1;
-    // cin >> TC;
-    // while (TC--) solve();
-    
-    solve();
-    return 0;
-}
-
+/*
+ * ============================================================================
+ *  2246. Longest Path With Different Adjacent Characters
+ * ============================================================================
+ *  Platform   : LeetCode
+ *  Problem No : 2246
+ *  Difficulty : Hard
+ *  Topics     : Array, String, Tree, Depth-First Search, Graph,
+ *               Topological Sort
+ *  Companies  : Amazon, Microsoft, Google, Meta, Apple, Bloomberg, Uber
+ * ----------------------------------------------------------------------------
+ *
+ *  Problem Statement:
+ *  You are given a tree (i.e. a connected, undirected graph that has no
+ *  cycles) rooted at node 0 consisting of n nodes numbered from 0 to n - 1.
+ *  The tree is represented by a 0-indexed array parent of size n, where
+ *  parent[i] is the parent of node i. Since node 0 is the root,
+ *  parent[0] == -1.
+ *
+ *  You are also given a string s of length n, where s[i] is the character
+ *  assigned to node i.
+ *
+ *  Return the length of the longest path in the tree such that no pair of
+ *  adjacent nodes on the path have the same character assigned to them.
+ *
+ * ----------------------------------------------------------------------------
+ *  Example 1:
+ *
+ *      s = "abacbe"   (node : char)  0:a  1:b  2:a  3:c  4:b  5:e
+ *
+ *                  0(a)
+ *                /      \
+ *             1(b)      2(a)
+ *             /  \        \
+ *          3(c)  4(b)     5(e)
+ *
+ *      Best path : 3(c) -> 1(b) -> 0(a)    (3 nodes, all different
+ *                  neighbors: c-b, b-a)
+ *      Same length: 0 -> 1 -> 3 (same path read from the top)
+ *
+ *      Path through 1 using 3 and 4 is NOT allowed: 4(b) has the same
+ *      character as its parent 1(b).
+ *
+ *  Input  : parent = [-1,0,0,1,1,2], s = "abacbe"
+ *  Output : 3
+ *  Explanation: The longest path where each two adjacent nodes have
+ *               different characters in the tree is the path:
+ *               0 -> 1 -> 3. The length of this path is 3, so 3 is
+ *               returned.
+ *               It can be proven that there is no longer path that
+ *               satisfies the conditions.
+ *
+ * ----------------------------------------------------------------------------
+ *  Example 2:
+ *
+ *      s = "aabc"   0:a  1:a  2:b  3:c
+ *
+ *                  0(a)
+ *                / |  \
+ *            1(a) 2(b) 3(c)
+ *
+ *      Best path : 2(b) -> 0(a) -> 3(c)    (3 nodes)
+ *      Node 1 is skipped: it has the same character as node 0.
+ *
+ *  Input  : parent = [-1,0,0,0], s = "aabc"
+ *  Output : 3
+ *  Explanation: The longest path where each two adjacent nodes have
+ *               different characters is the path: 2 -> 0 -> 3. The length
+ *               of this path is 3, so 3 is returned.
+ *
+ * ----------------------------------------------------------------------------
+ *  Constraints:
+ *      - n == parent.length == s.length
+ *      - 1 <= n <= 10^5
+ *      - 0 <= parent[i] <= n - 1 for all i >= 1
+ *      - parent[0] == -1
+ *      - parent represents a valid tree.
+ *      - s consists of only lowercase English letters.
+ * ============================================================================
+ */

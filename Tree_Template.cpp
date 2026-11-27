@@ -1,100 +1,46 @@
 #include <iostream>
 #include <vector>
-#include <string>
-#include <queue>
-#include <iomanip>
-#include <random>
-#include <chrono>
+
 using namespace std;
 
-// --- Type Definitions ---
-struct TreeNode{
-	int val;
-	TreeNode* left;
-	TreeNode* right;
-
-	// Constructor initializes the node with a value and sets left and right children to nullptr
-	explicit TreeNode(const int v) : val(v), left(nullptr), right(nullptr) {}
-};
-
-// Function to build a binary tree from a vector of values (for testing purposes)
-static TreeNode* buildTree(const vector<int>& values){
-	int n = values.size();
-
-	// Edge case: empty tree or root is null
-	if (n == 0 || values[0] == -1)
-		return nullptr;
-
-	TreeNode* root = new TreeNode(values[0]);
-
-	queue<TreeNode*> q;
-	q.push(root);
-
-	int idx = 1;
-	while (!q.empty() && idx < n){
-		TreeNode* current = q.front();
-		q.pop();
-
-		// Left child
-		if (idx < n && values[idx] != -1){
-			current->left = new TreeNode(values[idx]);
-            q.push(current->left);
-		}
-
-		// Move to the next index for the right child
-		idx++;
-
-		// Right child
-		if (idx < n && values[idx] != -1){
-			current->right = new TreeNode(values[idx]);
-			q.push(current->right);
-		}
-
-		idx++;
+static void dfs(vector<vector<int>>& adj, int u, int parent, vector<int>& ans) {
+	for (const int v : adj[u]){
+		if (v != parent){
+			ans[v] = adj[u].size();
+		} else
+			ans[v] = adj[u].size() - 1;
 	}
-
-	return root;
 }
 
-// Function to print traversal result
-static void printTraversal(const vector<int>& traversal){
-	cout << "Output: \n[";
-	for (size_t i = 0; i < traversal.size(); ++i){
-		cout << traversal[i];
-        if (i < traversal.size() - 1)
-            cout << " ";
+static void solve() {
+	int n; cin >> n;
+
+	// Suppose 0 based index
+	vector<vector<int>> adj(n + 1);
+	for (int i = 0; i < n - 1; i++){
+		int u, v;
+		cin >> u >> v;
+
+		adj[u].emplace_back(v);
+		adj[v].emplace_back(u);
+	}
+
+	int root = 1;
+	vector<int> dfs_traversal(n + 1, 0);
+	dfs(adj, root, -1, dfs_traversal);
+
+	cout << "[";
+	for (int i = 1; i <= n; i++) {
+		cout << "Node " << i << ": " << dfs_traversal[i] << '\n';
 	}
 	cout << "]\n";
 }
-
-static void solve(){
-	int n;
-	cout << "Enter number of nodes in the tree: ";
-	cin >> n;
-
-	vector<int> values(n);
-	cout << "Enter the values of the nodes (space-separated): ";
-	for (int& val : values)
-		cin >> val;
-
-	// Print original tree values
-	cout << "Original tree values: [";
-	for (size_t i = 0; i < values.size(); ++i){
-		cout << values[i];
-        if (i < values.size() - 1)
-            cout << " ";
-	}
-	cout << "]\n";
-
-	// Build the binary tree from the input values
-	TreeNode* root = buildTree(values);
-}
-
 
 int main(){
 	ios::sync_with_stdio(false);
 	cin.tie(nullptr);
 
 	solve();
+
 	return 0;
 }
