@@ -1,6 +1,6 @@
 /*
 ╔══════════════════════════════════════════════════════════════════╗
-║       01 — DFS ON TREES (Recursive & Iterative)                  ║
+║       03 — DFS ON TREES (Recursive & Iterative)                  ║
 ║       Zero to GM Level — Tree Traversals                         ║
 ╚══════════════════════════════════════════════════════════════════╝
 
@@ -11,14 +11,14 @@ TABLE OF CONTENTS
  3. Iterative DFS with Stack
  4. DFS Preorder & Postorder on General Trees
  5. Detailed Dry Run
- 6. Complexity Analysis
+ 6. Complexity and Constraint Ranges
  7. Code
 
 ═══════════════════════════════════════════════════════════════════
  1. DFS ON TREES vs GRAPHS
 ═══════════════════════════════════════════════════════════════════
 
- On GRAPHS: Need visited[] array to avoid infinite loops
+ On general graphs: mark each discovered vertex to visit it once.
  On TREES:  Just track PARENT — no visited[] needed!
 
  Why? Trees have no cycles. The only way to "go back" is
@@ -32,7 +32,7 @@ TABLE OF CONTENTS
        }
    }
 
- This is the #1 most important pattern in tree problems!
+ With child pointers in a binary tree, both links already point downward.
 
 ═══════════════════════════════════════════════════════════════════
  2. RECURSIVE DFS — THE STANDARD
@@ -57,7 +57,7 @@ TABLE OF CONTENTS
  3. ITERATIVE DFS WITH STACK
 ═══════════════════════════════════════════════════════════════════
 
- When recursion depth might overflow (N > 10^5 or 10^6):
+ To avoid a deep call stack, keep pending (node, parent) pairs:
 
    stack<pair<int,int>> stk;  // (node, parent)
    stk.push({root, -1});
@@ -70,9 +70,21 @@ TABLE OF CONTENTS
        }
    }
 
- ⚠️ NOTE: Iterative DFS visits nodes in REVERSE order compared
-    to recursive DFS (because stack is LIFO). If order matters,
-    reverse the neighbor list or use a different approach.
+ The forward loop above reverses sibling order at each node. The root
+ is still first. To match recursive preorder, push siblings in reverse
+ adjacency order (see iterativeDFS below).
+
+ Binary-tree equivalent (root pointer):
+   stack<TreeNode*> pending;
+   if (root) pending.push(root);
+   while (!pending.empty()) {
+       TreeNode* node = pending.top();
+       pending.pop();
+       cout << node->val << ' ';
+       if (node->right) pending.push(node->right);
+       if (node->left)  pending.push(node->left);
+   }
+ Push right first so left is popped first. An empty root prints nothing.
 
 ═══════════════════════════════════════════════════════════════════
  4. PREORDER vs POSTORDER ON GENERAL TREES
@@ -114,8 +126,8 @@ TABLE OF CONTENTS
        print 1
 
  🔑 KEY INSIGHT:
-   Preorder: Node → Left subtree → Right subtree → ...
-   Postorder: Left subtree → Right subtree → ... → Node
+   Preorder: Node → each child subtree in order
+   Postorder: Each child subtree in order → Node
    Preorder is good for "top-down" processing (root first)
    Postorder is good for "bottom-up" processing (leaves first)
 
@@ -181,7 +193,7 @@ TABLE OF CONTENTS
  POSTORDER: 4 5 2 6 7 3 1
 
 ═══════════════════════════════════════════════════════════════════
- 6. COMPLEXITY
+ 6. COMPLEXITY AND CONSTRAINT RANGES
 ═══════════════════════════════════════════════════════════════════
 
  ┌──────────────────────────┬────────────┬─────────────────────┐
@@ -192,12 +204,32 @@ TABLE OF CONTENTS
  │ DFS on tree              │ O(N)       │ O(N) adj list       │
  └──────────────────────────┴────────────┴─────────────────────┘
 
- H = height of tree
- Best case H = O(log N) (balanced tree)
- Worst case H = O(N) (degenerate/skewed tree)
+ H counts the vertices on the longest root-to-leaf path, including
+ the root. The recursive stack peaks at H frames. The iterative
+ preorder stack holds siblings waiting to be explored. For the tree
+ in section 5, after popping 2 it contains [3, 5, 4], with 4 on top.
+ The table below counts traversal stack entries only; storing the
+ adjacency lists and result vectors separately costs O(N) space.
 
- ⚠️ If N > 10^5 or tree might be skewed → use ITERATIVE DFS!
-    (Recursive DFS might cause stack overflow)
+ N (inclusive)      Tree rooted as shown      Recursive peak   Iterative peak
+ ────────────────────────────────────────────────────────────────────────────
+ 1 to 1,000         Chain, root at one end    1 to 1,000       1
+ 1,001 to 100,000   Chain, root at one end    1,001 to 100,000 1
+ 100,001 to 10^6    Chain, root at one end    100,001 to 10^6  1
+ 1 to 10^6          Complete binary tree      At most 20       At most 20
+ 2 to 10^6          Star, root at center      2                N − 1
+
+ These are stack counts for the given shapes. C++ has no portable
+ recursion-depth cutoff: the stack budget and bytes per call vary.
+ For N ≤ 200,000 with unknown shape, allow for a 200,000-node chain.
+ Use an explicit stack if that depth cannot be supported. For a wide
+ tree, budget memory for the pending siblings as well.
+
+ The sample driver deliberately runs both methods. On a deep chain,
+ select an iterative implementation for every pass, including subtree
+ sizes. One option is to record each parent during iterative preorder,
+ initialize each size to 1, then scan the order backward, adding each
+ non-root node's size to its parent's size.
 
 ═══════════════════════════════════════════════════════════════════
  7. CODE
@@ -207,64 +239,43 @@ TABLE OF CONTENTS
 
 #include <iostream>
 #include <vector>
-#include <string>
 #include <stack>
-#include <iomanip>
-#include <random>
-#include <chrono>
+#include <utility>
 
 using namespace std;
+#define nl '\n'
 
-vector<vector<int>> adj; // declare adjacency list (2D vector)
-vector<int> ans;
+static vector<vector<int>> adj; // declare adjacency list (2D vector)
+// METHOD 1: Recursive preorder and postorder
+static vector<int> preorderResult, postorderResult;
 
-// METHOD 1: Recursive DFS (standard for tree problems)
-void dfs(int currNode, int parent){
-	// Add current node to traversal
-	ans.push_back(currNode);
+static void dfsRecursive(int v, const int par) {
+    preorderResult.emplace_back(v);   // PREORDER: visit node first
 
-	// Visit all adjacent nodes
-	for (int nbr : adj[currNode]){
-		// Skip parent node to avoid going backward
-		if (nbr == parent)
-			continue;
-
-		// DFS on child node
-		dfs(nbr, currNode);
-	}
-}
-
-vector<vector<int>> preorderResult, postorderResult;
-void dfsRecursive(int v, int par) {
-    preorderResult.pb(v);   // PREORDER: visit node first
-
-    for (int u : adj[v]) {
+    for (const int& u : adj[v]) {
         if (u == par) continue;  // skip parent (no visited[] needed!)
         dfsRecursive(u, v);
     }
 
-    postorderResult.pb(v);  // POSTORDER: visit node after all children
+    postorderResult.emplace_back(v);  // POSTORDER: visit node after all children
 }
 
 // METHOD 2: Iterative DFS with Stack (for large trees)
-vector<int> iterativeDFS(int root, int n) {
+static vector<int> iterativeDFS(int root) {
     vector<int> order;
     stack<pair<int, int>> st; // (node, parent)
     st.push({root, -1});
-    vector<bool> visited(n + 1, false);
 
     while (!st.empty()) {
         auto [v, par] = st.top();
         st.pop();
 
-        if (visited[v]) continue;
-        visited[v] = true;
-        order.pb(v);
+        order.emplace_back(v);
 
         // Push in reverse order so first neighbor is processed first
-        for (int i = adj[v].size() - 1; i >= 0; i--) {
-            int u = adj[v][i];
-            if (u == par || visited[u]) continue;
+        for (auto it = adj[v].rbegin(); it != adj[v].rend(); ++it) {
+            int u = *it;
+            if (u == par) continue;
             st.push({u, v});
         }
     }
@@ -274,19 +285,23 @@ vector<int> iterativeDFS(int root, int n) {
 // ═══════════════════════════════════════════════════════════════
 // METHOD 3: DFS with subtree size computation (very common!)
 // ═══════════════════════════════════════════════════════════════
-vector<int> subSize;
-void dfsSubtreeSize(int currNode, int parent) {
+static vector<int> subSize;
+
+static void dfsSubtreeSize(const int currNode, const int parent) {
     subSize[currNode] = 1;
-    for (int nbr : adj[currNode]) {
-        if (nbr == parent) continue;
+    for (const int& nbr : adj[currNode]) {
+        if (nbr == parent)
+        	continue;
+
         dfsSubtreeSize(nbr, currNode);
         subSize[currNode] += subSize[nbr];
     }
 }
 
-void solve() {
+static void solve() {
     int n; cin >> n;
 
+	// Read edges and build adjacency list
     adj.assign(n + 1, {});
     for (int i = 0; i < n - 1; i++) {
         int u, v;
@@ -300,18 +315,24 @@ void solve() {
     postorderResult.clear();
     dfsRecursive(1, -1);
 
+	// Print Preorder result
     cout << "Recursive DFS:" << nl;
     cout << "  Preorder:  ";
-    for (int x : preorderResult) cout << x << " ";
+    for (const auto x : preorderResult)
+    	cout << x << " ";
     cout << nl;
+
+	// Print Postorder result
     cout << "  Postorder: ";
-    for (int x : postorderResult) cout << x << " ";
+    for (const int x : postorderResult)
+    	cout << x << " ";
     cout << nl;
 
     // Iterative DFS
-    vec<int> iterOrder = iterativeDFS(1, n);
+    const vector<int> iterOrder = iterativeDFS(1);
     cout << nl << "Iterative DFS: ";
-    for (int x : iterOrder) cout << x << " ";
+    for (const int x : iterOrder)
+    	cout << x << " ";
     cout << nl;
 
     // Subtree sizes
@@ -379,7 +400,7 @@ Subtree sizes:
  ✅ Pattern: dfs(v, par) { for u in adj[v]: if u≠par: dfs(u,v) }
  ✅ Preorder: process before children (top-down)
  ✅ Postorder: process after children (bottom-up)
- ✅ Use iterative DFS for N > 10^5 to avoid stack overflow
+ ✅ Choose recursion by maximum depth and available stack space
  ✅ Subtree size: sub[v] = 1 + Σ sub[child] (most common DFS usage)
 ═══════════════════════════════════════════════════════════════════
 */

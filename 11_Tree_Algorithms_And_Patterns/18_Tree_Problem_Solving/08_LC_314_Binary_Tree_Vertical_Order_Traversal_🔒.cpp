@@ -204,8 +204,8 @@ public:
 
 		vector<vector<int>> ans;
 		ans.reserve(map.size()); // avoid reallocation
-		for (auto& [col, node] : map)
-			ans.emplace_back(std::move(node));
+		for (auto& [col, val] : map)
+			ans.emplace_back(std::move(val));
 
 		return ans;
 	}

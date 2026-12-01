@@ -94,69 +94,74 @@ Created : 2026-11-24 09:07:52
  * ============================================================================
  */
 
-#include "../00_Tree_Utilities/01_BinaryTree.h"
-#include "../00_Tree_Utilities/02_Print_BinaryTree.h"
+#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
 
-/*
- * Definition for a binary tree node.
- * struct TreeNode {
- *   int val;
- *   TreeNode *left;
- *   TreeNode *right;
- *   TreeNode() : val(0), left(nullptr), right(nullptr) {}
- *   TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
- *   TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
- * };
- */
+static vector<int> findSubtreeSizes(const vector<int>& parent, const string& s) {
+	const int n = static_cast<int>(parent.size());
 
-class Solution {
-public:
-	vector<int> findSubtreeSizes(const vector<int>& parent, const string& s){
-		int n = parent.size();
-		vector<vector<int>> adj(n);
-		for (int i = 0; i < n; i++)
-			adj[parent[i]].push_back(i);
+	vector<vector<int>> adj(n);
+	for (int i = 1; i < n; i++)
+		adj[parent[i]].emplace_back(i);
 
-		vector<int> newParent(n, -1);
-		vector<int> last(26, -1);
+	vector<int> newParent(n, -1);
+	vector<int> last(26, -1);
 
-		auto dfs = [&](auto&& self, const int node) -> void {
-			const int char_idx = s[node] - 'a';
-			const int old = last[char_idx];
+	auto dfs1 = [&](auto&& self, const int node) -> void {
+		const int char_idx = s[node] - 'a';
+		const int old = last[char_idx];
 
-			if (old != -1)
-				newParent[node] = old;
-			else
-				newParent[node] = parent[node];
+		if (old != -1)
+			newParent[node] = old;
+		else
+			newParent[node] = parent[node];
 
-			last[char_idx] = node;
+		last[char_idx] = node;
 
-			for (const int child : adj[node])
-				self(self, child);
+		for (const auto& child : adj[node])
+			self(self, child);
 
-			last[char_idx] = old;
-		};
+		last[char_idx] = old;
+	};
 
-		dfs(dfs, 0);
+	dfs1(dfs1, 0);
+
+	vector<vector<int>> modifiedAdj(n);
+	for (int i = 1; i < n; i++)
+		modifiedAdj[newParent[i]].emplace_back(i);
+
+	vector<int> ans(n, 0);
+
+	auto dfs2 = [&](auto&& self, const int node) -> int {
+		int subTreeSize = 1;
+		for (const auto& child : modifiedAdj[node])
+			subTreeSize += self(self, child);
+
+		ans[node] = subTreeSize;
+		return subTreeSize;
+	};
+
+	dfs2(dfs2, 0);
+	return ans;
+}
 
 
+static void solve() {
+	int n; string s;
+	cin >> n >> s;
 
-	}
 
-};
+	vector<int> parent(n);
+	for (int i = 0; i < n; i++)
+		cin >> parent[i];
 
-static void solve(){
-	int n;
-	cout << "Enter number of nodes in the tree: ";
-	cin >> n;
-
-	vector<int> values(n);
-	cout << "Enter the values of the nodes (space-separated): ";
-	for (int& val : values)
-		cin >> val;
-
-	TreeNode* root = buildTree(values);
-	TreeVisualization::printTree(root);
+	const auto ans = findSubtreeSizes(parent, s);
+	cout << "Subtree sizes after changes: [";
+	for (int i = 0; i < n; i++)
+		cout << ans[i] << (i < n - 1 ? ", " : "");
+	cout << "]\n";
 }
 
 

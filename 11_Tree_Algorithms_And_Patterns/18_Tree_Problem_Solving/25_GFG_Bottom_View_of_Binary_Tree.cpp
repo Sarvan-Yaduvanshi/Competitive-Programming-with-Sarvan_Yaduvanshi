@@ -95,6 +95,8 @@ Created : 2026-11-14 10:28:06
  * ============================================================================
  */
 
+#include <ranges>
+
 #include "../00_Tree_Utilities/01_BinaryTree.h"
 #include "../00_Tree_Utilities/02_Print_BinaryTree.h"
 
@@ -167,7 +169,7 @@ public:
         }
 
 		// Extract the values from the map in order of their horizontal distances
-		for (const auto& [hd, val] : bottomNodeMap)
+		for (const auto& val : bottomNodeMap | views::values)
 			ans.push_back(val);
 
 		return ans;

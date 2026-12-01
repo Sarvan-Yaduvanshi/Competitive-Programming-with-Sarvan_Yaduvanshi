@@ -73,6 +73,8 @@ Created : 2026-11-14 10:28:06
  * ============================================================================
  */
 
+#include <ranges>
+
 #include "../00_Tree_Utilities/01_BinaryTree.h"
 #include "../00_Tree_Utilities/02_Print_BinaryTree.h"
 
@@ -131,7 +133,7 @@ public:
             q.pop();
 
             // If this horizontal distance is not already in the map, add it
-            if (topNodeMap.find(hd) == topNodeMap.end())
+            if (!topNodeMap.contains(hd))
                 topNodeMap[hd] = node->val;
 
 
@@ -144,7 +146,7 @@ public:
         }
 
 		// Extract the values from the map in order of their horizontal distances
-		for (const auto& [hd, val] : topNodeMap)
+		for (const auto& val : topNodeMap | views::values)
 			ans.push_back(val);
 
 		return ans;

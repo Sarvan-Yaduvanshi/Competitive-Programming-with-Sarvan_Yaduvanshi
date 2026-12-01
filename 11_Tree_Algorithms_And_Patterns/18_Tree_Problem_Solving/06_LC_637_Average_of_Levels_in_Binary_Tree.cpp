@@ -164,13 +164,13 @@ public:
 		// Process each level of the tree
 		while (!q.empty()){
 			// Get the number of nodes at the current level
-			size_t level_size = q.size();
+			const size_t level_size = q.size();
 			long long sum = 0; // Use long long to avoid overflow for large sums
 
 			// Process all nodes at the current level
 			for (size_t i = 0; i < level_size; i++){
 				// Get the front node from the queue
-				TreeNode* curr_node = q.front();
+				const TreeNode* curr_node = q.front();
 				q.pop(); // Remove the node from the queue
 
 				sum += curr_node->val; // Add the node's value to the sum for this level
