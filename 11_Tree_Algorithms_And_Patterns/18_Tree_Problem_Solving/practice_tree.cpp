@@ -15,16 +15,7 @@
 
 class Solution {
 public:
-	static int countNodes(const TreeNode* node){
-		if (node == nullptr)
-			return 0;
 
-		const int leftSubtreeNode = countNodes(node->left);
-		const int rightSubtreeNode = countNodes(node->right);
-
-		// total count node = 1 + left sub tree node + right subtree node
-		return leftSubtreeNode + rightSubtreeNode + 1;
-	}
 };
 
 static void solve(){
@@ -40,8 +31,6 @@ static void solve(){
 	TreeNode* root = buildTree(values);
 	TreeVisualization::printTree(root);
 
-	const int ans = Solution::countNodes(root);
-	cout << "Total node in a tree: " << ans << "\n";
 }
 
 

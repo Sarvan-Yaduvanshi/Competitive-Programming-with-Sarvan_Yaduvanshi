@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Find a local solution and run its recursive helper with the compact tracer."""
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+TOOLS = ROOT / "19_Code_Debugging_And_Dry_Run_Tools"
+
+
+def find_file(query):
+    path = Path(query).expanduser()
+    if path.is_file():
+        return path.resolve()
+    matches = []
+    for folder, dirs, names in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "cmake-build-"))
+                   and d not in {"build", "node_modules"}]
+        for name in names:
+            stem = Path(name).stem
+            if Path(name).suffix.lower() not in {".cpp", ".cc", ".cxx"}:
+                continue
+            if query.isdecimal():
+                if re.search(r"(?:^|[^a-z0-9])(?:lc|leetcode|cses)[_-]?" + query
+                             + r"(?!\d)", stem, re.I):
+                    rank = 0
+                elif re.search(r"(?<![a-zA-Z0-9])" + query + r"(?![a-zA-Z0-9])", stem):
+                    rank = 1
+                else:
+                    continue
+            elif query.lower() in name.lower():
+                rank = int(query.lower() not in {name.lower(), stem.lower()})
+            else:
+                continue
+            matches.append((rank, Path(folder) / name))
+    if not matches:
+        raise ValueError(f"No C++ file found for {query!r}. Try part of its filename.")
+    best = min(rank for rank, _ in matches)
+    files = sorted(p for rank, p in matches if rank == best)
+    if len(files) != 1:
+        raise ValueError("Several files match. Use ./dfs with one of these paths:\n" +
+                         "\n".join(str(p.relative_to(ROOT)) for p in files))
+    return files[0]
+
+
+def masked(source):
+    # Preserve offsets and newlines when skipping comments and quoted literals.
+    pattern = r'''//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' '''
+    return re.sub(pattern.strip(), lambda m: re.sub(r"[^\n]", " ", m[0]), source)
+
+
+def functions(text):
+    """Locate ordinary definitions and assigned lambdas in teaching examples."""
+    ends, stack = {}, []
+    for m in re.finditer(r"[{}]", text):
+        if m[0] == "{":
+            stack.append(m.start())
+        elif stack:
+            ends[stack.pop()] = m.start()
+    signature = (r"\b(?:(?P<lambda>\w+)\s*=\s*\[[^;\]]*\]\s*|(?P<name>\w+)\s*)"
+                 r"\([^;{}]*?\)\s*(?:const\s*)?(?:noexcept\s*)?"
+                 r"(?:->\s*[^;{}]+)?\s*(?P<brace>\{)")
+    result = []
+    for m in re.finditer(signature, text):
+        name = m["lambda"] or m["name"]
+        start = m.start("brace")
+        if start in ends and name not in {"if", "for", "while", "switch", "catch"}:
+            result.append((name, start, ends[start], bool(m["lambda"])))
+    return result
+
+
+def choose_helper(text, funcs, driver):
+    candidates = []
+    for name, start, end, is_lambda in funcs:
+        body = text[start + 1:end]
+        # Exclude nested lambdas when checking whether a named method calls itself.
+        own_body = body
+        if not is_lambda:
+            for _, a, b, nested in reversed(funcs):
+                if nested and start < a < b < end:
+                    own_body = own_body[:a-start-1] + " " * (b-a+1) + own_body[b-start:]
+        self_call = re.search(r"\b" + re.escape(name) + r"\s*\(", own_body)
+        generic_call = is_lambda and re.search(r"\b(\w+)\s*\(\s*\1\s*[,)]", body)
+        if not self_call and not generic_call:
+            continue
+        owner = next((n for n, a, b, _ in reversed(funcs) if a < start < b), name)
+        called = re.search(r"\b" + re.escape(owner) + r"\s*\(", driver)
+        rank = (called is None, called.start() if called else 0, start)
+        first = re.search(r"\S", body)
+        line = text.count("\n", 0, start + 1 + first.start()) + 1
+        candidates.append((rank, line, name, body))
+    if not candidates:
+        raise ValueError("No recursive helper recognized. For an iterative solution or a "
+                         "custom helper use --function NAME (or filename.cpp:LINE).")
+    return min(candidates)
+
+
+def tree_inputs(driver):
+    # Recognize count + range-read vectors passed to the repo's tree builders.
+    reads = list(re.finditer(r"\bcin\s*>>\s*(\w+)\s*;", driver))
+    if not reads or len(reads) != len(re.findall(r"\bcin\s*>>", driver)):
+        return None
+    groups = []
+    counts = set()
+    for read in reads:
+        variable = read[1]
+        loop = re.search(r"for\s*\(\s*(?:int|auto)\s*&\s*" + variable +
+                         r"\s*:\s*(\w+)\s*\)\s*\{?\s*$", driver[:read.start()])
+        if not loop:
+            groups.append(("count", variable))
+            counts.add(variable)
+            continue
+        vec = loop[1]
+        alloc = re.search(r"\b" + vec + r"\s*\(\s*(\w+)\s*\)\s*;", driver)
+        build = re.search(r"\b(buildTree|buildNaryTree)\s*\(\s*" + vec + r"\s*\)", driver)
+        if not alloc or alloc[1] not in counts or not build:
+            return None
+        groups.append(("tree", alloc[1], vec, build[1]))
+    if counts != {g[1] for g in groups if g[0] == "tree"}:
+        return None
+    return groups
+
+
+def read_trees(groups):
+    sizes, data = {}, {}
+    for g in groups:
+        if g[0] != "tree":
+            continue
+        layout = "level order, -1=null" if g[3] == "buildTree" else "N-ary level order, -1=separator"
+        print(f"{g[2]} ({layout}): ", end="", file=sys.stderr, flush=True)
+        line = input().strip()
+        if line.startswith("[") and line.endswith("]"):
+            line = line[1:-1]
+        tokens = line.replace(",", " ").split()
+        values = [int(v) if v.lower() != "null" else -1 for v in tokens]
+        if g[1] in sizes and sizes[g[1]] != len(values):
+            raise ValueError("This driver uses one count for both trees; supply equal-length encodings.")
+        sizes[g[1]] = len(values)
+        data[g[2]] = " ".join(map(str, values))
+    return "\n".join(str(sizes[g[1]]) if g[0] == "count" else data[g[2]] for g in groups) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("problem", nargs="?", default="687", help="problem number, filename fragment, or path")
+    parser.add_argument("--function", help="override the automatic helper, by name or filename.cpp:LINE")
+    parser.add_argument("--raw", action="store_true", help="pass the program its original stdin format")
+    args = parser.parse_args()
+    path = find_file(args.problem)
+    text = masked(path.read_text())
+    funcs = functions(text)
+    if not any(n == "main" for n, *_ in funcs):
+        raise ValueError(f"{path.name} needs a runnable main() that calls your solution.")
+    driver = next((text[a+1:b] for wanted in ("solve", "main")
+                   for n,a,b,_ in funcs if n == wanted), "")
+    watches = []
+    if args.function:
+        selector = args.function
+        label = selector
+    else:
+        _, line, label, body = choose_helper(text, funcs, driver)
+        selector = f"{path.name}:{line}"
+        watches = [v for v in ("ans", "best") if re.search(r"\b"+v+r"\b", body)]
+    print(f"{path.name}  →  {label}", file=sys.stderr, flush=True)
+    groups = None if args.raw else tree_inputs(driver)
+    data = read_trees(groups) if groups else None
+    if data is None and sys.stdin.isatty():
+        print("Enter the program's normal input, then press Ctrl-D on a blank line:", file=sys.stderr)
+        data = sys.stdin.read()
+    return subprocess.run(["bash", str(TOOLS / "trace_function.sh"), str(path), selector, *watches],
+                          input=data, text=True, env=dict(os.environ, DFS_TRACE_VIEW="tree", DFS_TRACE_LABEL=label)).returncode
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, EOFError) as exc:
+        sys.exit(str(exc) or "No input supplied.")
